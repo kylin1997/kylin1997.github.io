@@ -1,0 +1,262 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>你的 agent harness 应该自我修复 | 老张的博客</title><meta name="author" content="Zhang Guoli"><meta name="copyright" content="Zhang Guoli"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="Opik 把 trace、诊断、修复、回归测试与沙箱连成自动闭环，让 agent harness 在生产失败后自我修复，而不只是把 trace 交还给人。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="你的 agent harness 应该自我修复">
+<meta property="og:url" content="https://kylin1997.github.io/2026/12/21/your-agent-harness-should-repair-itself/index.html">
+<meta property="og:site_name" content="老张的博客">
+<meta property="og:description" content="Opik 把 trace、诊断、修复、回归测试与沙箱连成自动闭环，让 agent harness 在生产失败后自我修复，而不只是把 trace 交还给人。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://kylin1997.github.io/assets/opik-self-repairing-harness/cover.zh.png">
+<meta property="article:published_time" content="2026-12-21T04:35:00.000Z">
+<meta property="article:modified_time" content="2026-12-21T04:42:26.229Z">
+<meta property="article:author" content="Zhang Guoli">
+<meta property="article:tag" content="AI Agent">
+<meta property="article:tag" content="可观测性">
+<meta property="article:tag" content="翻译">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://kylin1997.github.io/assets/opik-self-repairing-harness/cover.zh.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "你的 agent harness 应该自我修复",
+  "url": "https://kylin1997.github.io/2026/12/21/your-agent-harness-should-repair-itself/",
+  "image": "https://kylin1997.github.io/assets/opik-self-repairing-harness/cover.zh.png",
+  "datePublished": "2026-12-21T04:35:00.000Z",
+  "dateModified": "2026-12-21T04:42:26.229Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Zhang Guoli",
+      "url": "https://kylin1997.github.io"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/favicon.png"><link rel="canonical" href="https://kylin1997.github.io/2026/12/21/your-agent-harness-should-repair-itself/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=5.5.1"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.1.0/css/all.min.css"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  highlight: {"plugin":"prismjs","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.12.0/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: false,
+  isAnchor: false,
+  percent: {
+    toc: false,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '你的 agent harness 应该自我修复',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="generator" content="Hexo 8.1.2"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="/img/butterfly-icon.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">5</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">7</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">7</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="not-top-img" id="page-header"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">老张的博客</span></a><a class="nav-page-title" href="/"><span class="site-name">你的 agent harness 应该自我修复</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav></header><main class="layout" id="content-inner"><div id="post"><div id="post-info"><h1 class="post-title">你的 agent harness 应该自我修复</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-21T04:35:00.000Z" title="发表于 2026-12-21 12:35:00">2026-12-21</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-21T04:42:26.229Z" title="更新于 2026-12-21 12:42:26">2026-12-21</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/harness/">harness</a><i class="fas fa-angle-right post-meta-separator"></i><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/harness/06-case-study/">06-case-study</a></span></div><div class="meta-secondline"></div></div></div><article class="container post-content" id="article-container"><blockquote>
+<p>原文标题：Your Agent Harness Should Repair Itself<br>作者：Akshay Pachaar (@akshay_pachaar)<br>发布日期：2026-06-09<br>原文链接：<a target="_blank" rel="noopener" href="https://x.com/akshay_pachaar/status/2064051835636498924">https://x.com/akshay_pachaar/status/2064051835636498924</a></p>
+</blockquote>
+<p>当 AI agent 在生产环境中失败时，你的可观测性工具会精确展示它做了什么，却几乎不告诉你该如何修复。</p>
+<p>你会得到一条清晰的运行 trace：每一次模型调用、每一个被触发的工具、每一步的耗时，以及 token 消耗。</p>
+<p>你拿不到的是：它为什么坏了、哪项改动能把它修好，以及任何能保证下周不会再出同样问题的承诺。</p>
+<p>于是你顺着 trace 一个 span 一个 span 地翻，推测问题出在哪里，亲手写一个补丁，然后指望它不会弄坏原本正常工作的东西。</p>
+<p>接着新模型发布，带来一批新的失败模式，你又要把整套手工循环从头再走一遍。</p>
+<p>真正的瓶颈不是你的可观测性，而是 trace 落到你屏幕上之后必须完成的一切。</p>
+<p><img src="/assets/opik-self-repairing-harness/manual-loop.zh.png" alt="手工调试循环"></p>
+<p><em>虚线左侧的一切都自动运行。虚线右侧的一切，消耗的都是你的时间；而生产环境调试，实际上就发生在这一侧。</em></p>
+<p>Cursor 最近分享了他们在 agent 的 harness 上投入了多少工程力量，那是包裹在原始模型外面的提示词、工具和检查层。同一个模型配上更好的 harness，效果会好得多，而这项工作永远不会真正结束。</p>
+<p>每一个可观测性平台都只把你送到这里。它回答了发生了什么，然后把为什么发生、要改什么、怎么防止再次出错，交还给你。</p>
+<p>这个缺口，就是今天大多数团队困在其中的循环。下面讲讲这个缺口为什么会一再出现，以及要闭合它到底需要什么。</p>
+<h2 id="为什么当前的可观测性在规模化时会失效"><a href="#为什么当前的可观测性在规模化时会失效" class="headerlink" title="为什么当前的可观测性在规模化时会失效"></a>为什么当前的可观测性在规模化时会失效</h2><p>大多数 agent 可观测性平台交付一条 trace 就到此为止。</p>
+<p>你能得到 span 树、延迟数字、token 成本和仪表盘。你得不到的是：为什么失败、该修什么，以及任何保证它不会再坏的承诺。</p>
+<ul>
+<li>“发生了什么” → 平台负责</li>
+<li>“为什么会发生” → 人工</li>
+<li>“修复方案在这里” → 人工</li>
+<li>“这不会再坏了” → 人工</li>
+</ul>
+<p>这在 2023 年是一个合理的产品。对今天在生产环境运行 agent 的团队来说，它是错误的抽象。</p>
+<p>问题会层层叠加。每次模型升级都会引入新的失败模式。每个新工具都会增加新的边缘情况。harness 变复杂的速度，比任何团队手工追踪和修复的速度都快。</p>
+<p>下面就是能做到这一点的技术栈。</p>
+<p><img src="/assets/opik-self-repairing-harness/platforms-vs-opik.zh.png" alt="其他平台与 Opik 对比"></p>
+<p><em>多数平台止步于仪表盘，把剩下的事交给你。右侧则是 Opik 自己运转的循环。</em></p>
+<h2 id="Opik：面向-agent-时代的-AI-可观测性与评测"><a href="#Opik：面向-agent-时代的-AI-可观测性与评测" class="headerlink" title="Opik：面向 agent 时代的 AI 可观测性与评测"></a>Opik：面向 agent 时代的 AI 可观测性与评测</h2><p>Opik 是一个面向 AI agent 和 LLM 应用的开源日志、调试与优化平台。Opik 建立在一个前提之上：这个循环应该被自动化，而不是靠人值守。</p>
+<p><img src="/assets/opik-self-repairing-harness/opik-hero.zh.png" alt="Opik：面向 agent 时代的 AI 可观测性与评测"></p>
+<h2 id="四层技术栈"><a href="#四层技术栈" class="headerlink" title="四层技术栈"></a>四层技术栈</h2><p>Opik 的架构是一条彼此连通的工作流。</p>
+<p>Trace → Ollie 诊断 → Ollie 提出修复方案 → 应用并验证修复 → Test Suite 把这次失败锁定为回归测试 → 回到 Trace</p>
+<p>这四层不是彼此独立的功能。它们在同一个循环里彼此供给，自行闭合。</p>
+<p>下面逐层来看。</p>
+<p><img src="/assets/opik-self-repairing-harness/connected-workflow.zh.png" alt="四层技术栈"></p>
+<h3 id="第-1-层：Tracing（追踪）"><a href="#第-1-层：Tracing（追踪）" class="headerlink" title="第 1 层：Tracing（追踪）"></a>第 1 层：Tracing（追踪）</h3><p>每一次 LLM 调用、工具调用和检索步骤，都会通过一个装饰器自动完成埋点。</p>
+<pre class="line-numbers language-python" data-language="python"><code class="language-python"><span class="token keyword">import</span> opik
+
+<span class="token decorator annotation punctuation">@opik<span class="token punctuation">.</span>track</span>
+<span class="token keyword">def</span> <span class="token function">my_agent</span><span class="token punctuation">(</span>query<span class="token punctuation">:</span> <span class="token builtin">str</span><span class="token punctuation">)</span><span class="token punctuation">:</span>
+    <span class="token comment"># your agent logic here</span>
+    <span class="token punctuation">.</span><span class="token punctuation">.</span><span class="token punctuation">.</span><span aria-hidden="true" class="line-numbers-rows"><span></span><span></span><span></span><span></span><span></span><span></span></span></code></pre>
+
+<p>开箱即支持 LangGraph、CrewAI 和 50 多个框架。每条 trace 都会记录当时生效的是哪套 agent 配置，以便之后需要重跑失败输入时能完整复现。</p>
+<p><img src="/assets/opik-self-repairing-harness/ollie-fix-screenshot.original.jpg" alt="Ollie trace 视图（Opik 界面截图）"></p>
+<p><em>这四层不是彼此独立的功能。它们在同一个循环里彼此供给，自行闭合。</em></p>
+<h3 id="第-2-层：Ollie"><a href="#第-2-层：Ollie" class="headerlink" title="第 2 层：Ollie"></a>第 2 层：Ollie</h3><p>其他所有可观测性平台都停在“这是你的 trace”。Opik 则在 Ollie 的驱动下，从 trace 走到修复后的代码。</p>
+<p>Ollie 是内置于 Opik 的编码 agent。一个 agent，完整的 context。</p>
+<p><img src="/assets/opik-self-repairing-harness/ollie-side-panel.original.jpg" alt="Ollie 侧边栏（Opik 界面截图）"></p>
+<p><em>Ollie 在侧边栏里一步步完成修复，只有在你逐步批准后才会读取和编辑文件。</em></p>
+<p>在不访问任何代码的情况下，Ollie 会读取 span 树、识别失败模式，并解释贯穿每一次 LLM 调用的因果链。问它“为什么最终答案忽略了检索到的 context？”，它会走遍整棵 span 树，把根本原因找出来。</p>
+<p>在项目根目录运行 opik connect，Ollie 就会进入完整的代码修复模式：</p>
+<ul>
+<li>读取你的源文件</li>
+<li>精准定位到具体的代码行</li>
+<li>提出一份 diff；没有你的明确批准，什么都不会改</li>
+</ul>
+<p>你批准之后，Ollie 会用原始失败 trace 中的确切输入重跑你的 agent，流式输出新的 trace 以供并排对比，并把原来的失败锁定为测试套件中的一个回归用例。</p>
+<p>坏 trace → 根本原因 → diff → 批准 → 重跑 → 回归锁定</p>
+<p><img src="/assets/opik-self-repairing-harness/self-correction-loop.zh.png" alt="Ollie 完整的自我纠正循环"></p>
+<p><em>从一条坏 trace 到锁定回归测试的完整路径，你的批准是其中唯一的人工步骤。</em></p>
+<h3 id="第-3-层：Test-Suites（测试套件）"><a href="#第-3-层：Test-Suites（测试套件）" class="headerlink" title="第 3 层：Test Suites（测试套件）"></a>第 3 层：Test Suites（测试套件）</h3><p>大多数评测工作流是：构建带标签的数据集，定义数值指标，比较浮点数。这套模式适用于研究人员，却和工程师看待质量的方式对不上。</p>
+<p>Opik 用直白的英文断言取而代之。</p>
+<pre class="line-numbers language-python" data-language="python"><code class="language-python">suite <span class="token operator">=</span> opik<span class="token punctuation">.</span>TestSuite<span class="token punctuation">(</span><span class="token string">"crm-agent-v2"</span><span class="token punctuation">)</span>
+suite<span class="token punctuation">.</span>add_assertion<span class="token punctuation">(</span><span class="token string">"The response must include specific deal details, not just a count"</span><span class="token punctuation">)</span>
+suite<span class="token punctuation">.</span>add_assertion<span class="token punctuation">(</span><span class="token string">"The response must never reveal unauthorized information"</span><span class="token punctuation">)</span>
+suite<span class="token punctuation">.</span>run_tests<span class="token punctuation">(</span><span class="token punctuation">)</span><span aria-hidden="true" class="line-numbers-rows"><span></span><span></span><span></span><span></span></span></code></pre>
+
+<p>Opik 在底层会把它们转成 LLM-as-a-judge 检查。每个测试用例都有清晰的通过&#x2F;失败结果。</p>
+<p><img src="/assets/opik-self-repairing-harness/test-suite-screenshot.original.jpg" alt="回归测试套件（Opik 界面截图）"></p>
+<p><em>由真实失败构建的回归套件，每条断言都是一句直白的英文检查。</em></p>
+<p>改变工作流的地方在于：你调试过的每条失败 trace 都会自动变成一个测试用例。测试套件从真实的生产失败中生长出来，而不是靠某个人预先写好的合成场景。</p>
+<p>每转一圈，harness 都更难被弄坏。</p>
+<p>但即使测试套件不断增长，你仍然需要一个安全的地方，在改动上线前先做测试。这就是第 4 层的用途。</p>
+<h3 id="第-4-层：Agent-Sandbox"><a href="#第-4-层：Agent-Sandbox" class="headerlink" title="第 4 层：Agent Sandbox"></a>第 4 层：Agent Sandbox</h3><p>大多数 playground 都是提示词 playground：改一改系统提示词，再重跑一次 LLM 调用。这回答的是错误的问题。</p>
+<p>生产环境的问题则是：当我改这一处时，整个 agent 图会发生什么？</p>
+<p>Opik 的 Agent Sandbox 在 UI 内端到端运行已完整埋点的 agent。改一条提示词、换一个模型、加一个工具，然后观察整个系统在整棵 span 树上如何响应。每次 sandbox 运行都会产出完整的 Opik trace。</p>
+<p>非开发背景的相关方、产品经理、领域专家和 QA 可以安全地测试配置，不用碰 git。</p>
+<h2 id="实践中的飞轮"><a href="#实践中的飞轮" class="headerlink" title="实践中的飞轮"></a>实践中的飞轮</h2><p>这些层不是彼此独立的功能。它们是同一个循环。</p>
+<p>用 @opik.track 埋点。声明一个 opik.Config。生产环境出了故障。Ollie 读取 trace、读取你的源码，并提出修复方案。你批准。Ollie 在 Sandbox 中用原始的失败输入重跑 agent。修复通过。把这次修复保存为新的 Blueprint。环境指针提升到 staging。原来的失败被锁定为回归测试。</p>
+<p><img src="/assets/opik-self-repairing-harness/flywheel-loop.zh.png" alt="端到端的飞轮循环"></p>
+<p><em>同一个循环的端到端图示，从给 agent 埋点开始，到下一次失败从顶部进入。</em></p>
+<p>下一次失败会进入同一个循环。</p>
+<p>每转一圈，harness 都更难被弄坏。</p>
+<h2 id="闭合这个循环"><a href="#闭合这个循环" class="headerlink" title="闭合这个循环"></a>闭合这个循环</h2><p>当 agent 还简单的时候，止步于 trace 的可观测性是有意义的。一旦 agent 进入生产环境，真正的工作是 trace 之后的一切，而这部分正是 Opik 替你跑完，而不是留在你手上。</p>
+<p>整套技术栈开源发布：Tracing、Ollie、Test Suites、Agent Sandbox、包含 6 种算法的 Agent Optimizer，以及 50 多个框架集成；项目在 GitHub 上的 star 数已超过 1.93 万。</p>
+<p>三条命令即可自托管：</p>
+<pre class="line-numbers language-bash" data-language="bash"><code class="language-bash"><span class="token function">git</span> clone https://github.com/comet-ml/opik
+<span class="token builtin class-name">cd</span> opik
+./opik.sh<span aria-hidden="true" class="line-numbers-rows"><span></span><span></span><span></span></span></code></pre>
+
+<p>Cursor 描述的那个手工循环，正是 Opik 自行闭合的循环：从一条坏 trace 一直到锁定的回归测试。</p>
+<p>如果你在生产环境运行 agent，它值得一看。</p>
+<p>看看 Comet ML 和 Opik → <a target="_blank" rel="noopener" href="https://github.com/comet-ml/opik">https://github.com/comet-ml/opik</a></p>
+<p>（别忘了点个 star 🌟）</p>
+<p>你的 agent 技术栈目前的可观测性状况如何？你们团队的调试循环现在断在哪里？</p>
+<hr>
+<p>如果你正在构建一款 AI 工程师会喜欢的开源工具，欢迎联系。我们只介绍能通过我们自己测试的工具，所以会先试用你的，只有站得住脚才会写。</p>
+<p>感谢 Comet ML 赞助本期内容。</p>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://kylin1997.github.io">Zhang Guoli</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://kylin1997.github.io/2026/12/21/your-agent-harness-should-repair-itself/">https://kylin1997.github.io/2026/12/21/your-agent-harness-should-repair-itself/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://kylin1997.github.io" target="_blank">老张的博客</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/AI-Agent/">AI Agent</a><a class="post-meta__tags" href="/tags/%E5%8F%AF%E8%A7%82%E6%B5%8B%E6%80%A7/">可观测性</a><a class="post-meta__tags" href="/tags/%E7%BF%BB%E8%AF%91/">翻译</a></div><div class="post-share"><div class="social-share" data-image="/assets/opik-self-repairing-harness/cover.zh.png" data-sites="facebook,x,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related full-width" href="/2026/11/18/building-always-on-agents/" title="构建常驻 agent"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">构建常驻 agent</div></div><div class="info-2"><div class="info-item-1">常驻 agent 的外围架构由事件收件箱、定时器、记忆、权限和发件箱五个核心构件组成，它们共同让短暂的 run 无限期循环，形成「常驻」的体验。</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/11/18/building-always-on-agents/" title="构建常驻 agent"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-18</div><div class="info-item-2">构建常驻 agent</div></div><div class="info-2"><div class="info-item-1">常驻 agent 的外围架构由事件收件箱、定时器、记忆、权限和发件箱五个核心构件组成，它们共同让短暂的 run 无限期循环，形成「常驻」的体验。</div></div></div></a><a class="pagination-related" href="/2026/11/11/your-coding-agents-need-a-manager/" title="你的 AI 编码智能体，需要一个管理者"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-11-11</div><div class="info-item-2">你的 AI 编码智能体，需要一个管理者</div></div><div class="info-2"><div class="info-item-1">并行使用 AI 编码智能体时，开发者需要像管理团队一样明确任务边界、合理分派工作、验证成果，并协调异步协作。</div></div></div></a><a class="pagination-related" href="/2026/08/29/harness-engineering/" title="harness 工程：如何构建稳定可靠的 AI agent"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-29</div><div class="info-item-2">harness 工程：如何构建稳定可靠的 AI agent</div></div><div class="info-2"><div class="info-item-1"> agent 出问题时，大多数人的第一反应是修改提示词、然后换模型、然后加大 context window， agent 还是会忘记之前的决策、还是会用错工具、还是会跳过验证、还是卡在同一个循环里。 问题并不总是出在智能本身，问题出在它周围的环境，这个环境就是 harness，而设计它，就是 harness 工程。  模型只是推理引擎模型可以建议下一步动作 但它无法独自造出一个可靠的运行环境 harness 决定模型能看到什么、能碰到什么、哪些东西能跨会话留存、什么算证据，以及这次运行何时必须停下 MODEL 推理并提出动作  HARNESS 选择 context 暴露工具 存储状态 强制执行权限 检查结果 记录轨迹 从失败中恢复  提示词是这个系统里的一个组件 模型也是其中一个组件 而产品，是周围每个组件协同运转后的结果  提示词工程改进的是指令 harness 工程改进的是指令被执行的条件   同一个模型，可以构建出截然不同的 agent把同一个模型接入聊天界面，它会回答问题 让它在代码仓库中工作，并为它提供终端访问、测试、浏览器工具、项目记忆、相互隔离的 worktree ...</div></div></div></a></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="/img/butterfly-icon.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">Zhang Guoli</div><div class="author-info-description">^_^碳基老张 —— 持续学习、好好生活</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">5</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">7</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">7</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/kylin1997"><i class="fab fa-github"></i><span>Follow Me</span></a></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E5%BD%93%E5%89%8D%E7%9A%84%E5%8F%AF%E8%A7%82%E6%B5%8B%E6%80%A7%E5%9C%A8%E8%A7%84%E6%A8%A1%E5%8C%96%E6%97%B6%E4%BC%9A%E5%A4%B1%E6%95%88"><span class="toc-text">为什么当前的可观测性在规模化时会失效</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Opik%EF%BC%9A%E9%9D%A2%E5%90%91-agent-%E6%97%B6%E4%BB%A3%E7%9A%84-AI-%E5%8F%AF%E8%A7%82%E6%B5%8B%E6%80%A7%E4%B8%8E%E8%AF%84%E6%B5%8B"><span class="toc-text">Opik：面向 agent 时代的 AI 可观测性与评测</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E5%B1%82%E6%8A%80%E6%9C%AF%E6%A0%88"><span class="toc-text">四层技术栈</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%AC%AC-1-%E5%B1%82%EF%BC%9ATracing%EF%BC%88%E8%BF%BD%E8%B8%AA%EF%BC%89"><span class="toc-text">第 1 层：Tracing（追踪）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%AC%AC-2-%E5%B1%82%EF%BC%9AOllie"><span class="toc-text">第 2 层：Ollie</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%AC%AC-3-%E5%B1%82%EF%BC%9ATest-Suites%EF%BC%88%E6%B5%8B%E8%AF%95%E5%A5%97%E4%BB%B6%EF%BC%89"><span class="toc-text">第 3 层：Test Suites（测试套件）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%AC%AC-4-%E5%B1%82%EF%BC%9AAgent-Sandbox"><span class="toc-text">第 4 层：Agent Sandbox</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%AE%9E%E8%B7%B5%E4%B8%AD%E7%9A%84%E9%A3%9E%E8%BD%AE"><span class="toc-text">实践中的飞轮</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%97%AD%E5%90%88%E8%BF%99%E4%B8%AA%E5%BE%AA%E7%8E%AF"><span class="toc-text">闭合这个循环</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/2026/12/21/your-agent-harness-should-repair-itself/" title="你的 agent harness 应该自我修复"><img src="/assets/opik-self-repairing-harness/cover.zh.png" onerror="this.onerror=null;this.src='/img/404.jpg'" alt="你的 agent harness 应该自我修复"/></a><div class="content"><a class="title" href="/2026/12/21/your-agent-harness-should-repair-itself/" title="你的 agent harness 应该自我修复">你的 agent harness 应该自我修复</a><time datetime="2026-12-21T04:35:00.000Z" title="发表于 2026-12-21 12:35:00">2026-12-21</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/18/building-always-on-agents/" title="构建常驻 agent">构建常驻 agent</a><time datetime="2026-11-18T05:35:00.000Z" title="发表于 2026-11-18 13:35:00">2026-11-18</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/11/your-coding-agents-need-a-manager/" title="你的 AI 编码智能体，需要一个管理者">你的 AI 编码智能体，需要一个管理者</a><time datetime="2026-11-11T10:40:00.000Z" title="发表于 2026-11-11 18:40:00">2026-11-11</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/06/laya-snake-training-principles/" title="教Laya玩贪吃蛇：决策模型的监督微调【原理篇】">教Laya玩贪吃蛇：决策模型的监督微调【原理篇】</a><time datetime="2026-11-06T07:00:00.000Z" title="发表于 2026-11-06 15:00:00">2026-11-06</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/08/29/harness-engineering/" title="harness 工程：如何构建稳定可靠的 AI agent">harness 工程：如何构建稳定可靠的 AI agent</a><time datetime="2026-08-29T05:00:03.000Z" title="发表于 2026-08-29 13:00:03">2026-08-29</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2025 - 2026 By Zhang Guoli</span><span class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo 8.1.2</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly 5.5.1</a></span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=5.5.1"></script><script src="/js/main.js?v=5.5.1"></script><div class="js-pjax"></div><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div></body></html>
